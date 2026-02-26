@@ -138,11 +138,15 @@ export type Database = {
         Row: {
           arrive_time: string
           bus_code: string
+          bus_logo_url: string
           city_id: string
           country_id: string
+          created_at: string | null
           depart_time: string
           from_city: string
           id: string
+          image_url: string
+          operator: string
           price_per_adult: number
           price_per_child: number
           seats_available: number
@@ -151,11 +155,15 @@ export type Database = {
         Insert: {
           arrive_time: string
           bus_code: string
+          bus_logo_url?: string
           city_id: string
           country_id: string
+          created_at?: string | null
           depart_time: string
           from_city: string
           id?: string
+          image_url?: string
+          operator?: string
           price_per_adult: number
           price_per_child: number
           seats_available: number
@@ -164,11 +172,15 @@ export type Database = {
         Update: {
           arrive_time?: string
           bus_code?: string
+          bus_logo_url?: string
           city_id?: string
           country_id?: string
+          created_at?: string | null
           depart_time?: string
           from_city?: string
           id?: string
+          image_url?: string
+          operator?: string
           price_per_adult?: number
           price_per_child?: number
           seats_available?: number
@@ -191,18 +203,72 @@ export type Database = {
           },
         ]
       }
+      cancellation_requests: {
+        Row: {
+          admin_note: string | null
+          booking_id: string
+          cancellation_fee: number
+          id: string
+          refund_amount: number
+          request_reason: string
+          requested_at: string | null
+          status: string
+          user_id: string
+        }
+        Insert: {
+          admin_note?: string | null
+          booking_id: string
+          cancellation_fee?: number
+          id?: string
+          refund_amount: number
+          request_reason: string
+          requested_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          admin_note?: string | null
+          booking_id?: string
+          cancellation_fee?: number
+          id?: string
+          refund_amount?: number
+          request_reason?: string
+          requested_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cancellation_requests_booking_id_fkey"
+            columns: ["booking_id"]
+            isOneToOne: false
+            referencedRelation: "bookings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cancellation_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       cities: {
         Row: {
+          city_image_url: string | null
           country_id: string
           id: string
           name: string
         }
         Insert: {
+          city_image_url?: string | null
           country_id: string
           id?: string
           name: string
         }
         Update: {
+          city_image_url?: string | null
           country_id?: string
           id?: string
           name?: string
@@ -219,14 +285,17 @@ export type Database = {
       }
       countries: {
         Row: {
+          country_image_url: string | null
           id: string
           name: string
         }
         Insert: {
+          country_image_url?: string | null
           id?: string
           name: string
         }
         Update: {
+          country_image_url?: string | null
           id?: string
           name?: string
         }
@@ -234,13 +303,18 @@ export type Database = {
       }
       flights: {
         Row: {
+          airline: string
+          airline_logo_url: string
           arrive_time: string
+          baggage_kg: number
           city_id: string | null
           country_id: string
+          created_at: string | null
           depart_time: string
           flight_code: string
           from_city: string
           id: string
+          image_url: string
           price_per_adult: number
           price_per_child: number
           seats_available: number
@@ -248,13 +322,18 @@ export type Database = {
           type: string
         }
         Insert: {
+          airline?: string
+          airline_logo_url?: string
           arrive_time: string
+          baggage_kg?: number
           city_id?: string | null
           country_id: string
+          created_at?: string | null
           depart_time: string
           flight_code: string
           from_city: string
           id?: string
+          image_url?: string
           price_per_adult: number
           price_per_child: number
           seats_available: number
@@ -262,13 +341,18 @@ export type Database = {
           type: string
         }
         Update: {
+          airline?: string
+          airline_logo_url?: string
           arrive_time?: string
+          baggage_kg?: number
           city_id?: string | null
           country_id?: string
+          created_at?: string | null
           depart_time?: string
           flight_code?: string
           from_city?: string
           id?: string
+          image_url?: string
           price_per_adult?: number
           price_per_child?: number
           seats_available?: number
@@ -288,6 +372,53 @@ export type Database = {
             columns: ["country_id"]
             isOneToOne: false
             referencedRelation: "countries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      hotels: {
+        Row: {
+          amenities: string[]
+          available_rooms: number
+          city_id: string
+          created_at: string | null
+          id: string
+          image_url: string
+          max_guests: number
+          name: string
+          price_per_night: number
+          star_rating: number
+        }
+        Insert: {
+          amenities?: string[]
+          available_rooms?: number
+          city_id: string
+          created_at?: string | null
+          id?: string
+          image_url: string
+          max_guests: number
+          name: string
+          price_per_night: number
+          star_rating: number
+        }
+        Update: {
+          amenities?: string[]
+          available_rooms?: number
+          city_id?: string
+          created_at?: string | null
+          id?: string
+          image_url?: string
+          max_guests?: number
+          name?: string
+          price_per_night?: number
+          star_rating?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "hotels_city_id_fkey"
+            columns: ["city_id"]
+            isOneToOne: false
+            referencedRelation: "cities"
             referencedColumns: ["id"]
           },
         ]
@@ -324,10 +455,16 @@ export type Database = {
       packages: {
         Row: {
           base_package_fee: number | null
+          default_bus_id: string | null
+          default_flight_id: string | null
+          default_transport_type: string
           description: string | null
           destination_city_id: string
+          highlights: string
           hotel_price_per_night: number | null
           id: string
+          included_hotel_id: string | null
+          included_place_names: string[]
           includes_hotel: boolean | null
           includes_meals: boolean | null
           includes_round_trip: boolean | null
@@ -335,6 +472,7 @@ export type Database = {
           meals_price_adult_per_day: number | null
           meals_price_child_per_day: number | null
           min_budget: number | null
+          package_duration_nights: number
           package_type: string
           recommended_adults: number | null
           recommended_children: number | null
@@ -344,10 +482,16 @@ export type Database = {
         }
         Insert: {
           base_package_fee?: number | null
+          default_bus_id?: string | null
+          default_flight_id?: string | null
+          default_transport_type?: string
           description?: string | null
           destination_city_id: string
+          highlights?: string
           hotel_price_per_night?: number | null
           id?: string
+          included_hotel_id?: string | null
+          included_place_names?: string[]
           includes_hotel?: boolean | null
           includes_meals?: boolean | null
           includes_round_trip?: boolean | null
@@ -355,6 +499,7 @@ export type Database = {
           meals_price_adult_per_day?: number | null
           meals_price_child_per_day?: number | null
           min_budget?: number | null
+          package_duration_nights?: number
           package_type: string
           recommended_adults?: number | null
           recommended_children?: number | null
@@ -364,10 +509,16 @@ export type Database = {
         }
         Update: {
           base_package_fee?: number | null
+          default_bus_id?: string | null
+          default_flight_id?: string | null
+          default_transport_type?: string
           description?: string | null
           destination_city_id?: string
+          highlights?: string
           hotel_price_per_night?: number | null
           id?: string
+          included_hotel_id?: string | null
+          included_place_names?: string[]
           includes_hotel?: boolean | null
           includes_meals?: boolean | null
           includes_round_trip?: boolean | null
@@ -375,6 +526,7 @@ export type Database = {
           meals_price_adult_per_day?: number | null
           meals_price_child_per_day?: number | null
           min_budget?: number | null
+          package_duration_nights?: number
           package_type?: string
           recommended_adults?: number | null
           recommended_children?: number | null
@@ -398,18 +550,21 @@ export type Database = {
           email: string | null
           full_name: string | null
           id: string
+          role: string
         }
         Insert: {
           created_at?: string | null
           email?: string | null
           full_name?: string | null
           id: string
+          role?: string
         }
         Update: {
           created_at?: string | null
           email?: string | null
           full_name?: string | null
           id?: string
+          role?: string
         }
         Relationships: []
       }
