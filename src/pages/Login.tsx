@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { signIn, validateEmail } from "@/lib/booking-utils";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,13 +26,24 @@ const Login = () => {
     }
 
     setLoading(true);
-    const { error } = await signIn(email, password);
+    const { data, error } = await signIn(email, password);
     setLoading(false);
 
     if (error) {
       toast({ title: "Login Failed", description: error.message, variant: "destructive" });
     } else {
-      navigate("/home");
+      // Check role for redirect
+      const userId = data?.user?.id;
+      if (userId) {
+        const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+        if ((profile as any)?.role === "admin") {
+          navigate("/admin");
+        } else {
+          navigate("/home");
+        }
+      } else {
+        navigate("/home");
+      }
     }
   };
 
@@ -39,7 +51,9 @@ const Login = () => {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md shadow-elevated border-0">
         <CardHeader className="text-center space-y-4">
-          <img src={logo} alt="TravelT Logo" className="h-16 mx-auto" />
+          <div className="h-16 w-16 mx-auto rounded-full border-2 border-primary/20 overflow-hidden">
+            <img src={logo} alt="Logo" className="h-full w-full object-cover" />
+          </div>
           <CardTitle className="text-2xl font-bold text-primary">Welcome Back</CardTitle>
         </CardHeader>
         <CardContent>
@@ -56,7 +70,7 @@ const Login = () => {
               {loading ? "Logging in..." : "Log In"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              Don't have an account? <Link to="/register" className="text-primary hover:underline">Register</Link>
+              Don't have an account? <Link to="/register" className="text-primary hover:underline font-medium">Register</Link>
             </p>
           </form>
         </CardContent>

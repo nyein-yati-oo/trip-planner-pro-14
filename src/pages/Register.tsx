@@ -52,7 +52,9 @@ const Register = () => {
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <Card className="w-full max-w-md shadow-elevated border-0">
         <CardHeader className="text-center space-y-4">
-          <img src={logo} alt="TravelT Logo" className="h-16 mx-auto" />
+          <div className="h-16 w-16 mx-auto rounded-full border-2 border-primary/20 overflow-hidden">
+            <img src={logo} alt="Logo" className="h-full w-full object-cover" />
+          </div>
           <CardTitle className="text-2xl font-bold text-primary">Create Account</CardTitle>
         </CardHeader>
         <CardContent>
@@ -73,7 +75,7 @@ const Register = () => {
               {loading ? "Creating..." : "Register"}
             </Button>
             <p className="text-center text-sm text-muted-foreground">
-              Already have an account? <Link to="/login" className="text-primary hover:underline">Log in</Link>
+              Already have an account? <Link to="/login" className="text-primary hover:underline font-medium">Log in</Link>
             </p>
           </form>
         </CardContent>
