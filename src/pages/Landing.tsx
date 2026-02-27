@@ -1,28 +1,40 @@
 import { Link } from "react-router-dom";
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Plane, Hotel, MapPin, Users } from "lucide-react";
 import logo from "@/assets/logo.jpg";
 
 const services = [
-  { icon: Plane, title: "Flight Bookings", desc: "Book flights to 6 stunning destinations across Asia and Europe." },
+  { icon: Plane, title: "Flight Bookings", desc: "Book flights to stunning destinations across Asia, America, and Europe." },
   { icon: Hotel, title: "Hotel & Packages", desc: "All-inclusive packages with hotels, meals, and transport." },
   { icon: MapPin, title: "Custom Tours", desc: "Build your own trip — choose country, city, dates, and budget." },
-  { icon: Users, title: "Membership Rewards", desc: "Earn points on every booking and unlock tier discounts." },
+  { icon: Users, title: "Voyager Club", desc: "Earn points on every booking and unlock tier discounts." },
 ];
 
 const Landing = () => {
+  const { user, loading } = useAuth();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!loading && user) navigate("/home");
+  }, [user, loading, navigate]);
+
   return (
     <div className="min-h-screen bg-background">
       {/* Hero */}
       <section className="gradient-hero text-primary-foreground">
         <div className="container mx-auto px-4 py-20 text-center space-y-8">
-          <img src={logo} alt="TravelT" className="h-28 mx-auto animate-float drop-shadow-lg" />
+          <div className="h-28 w-28 mx-auto rounded-full border-4 border-primary-foreground/30 overflow-hidden shadow-elevated">
+            <img src={logo} alt="Wanderlust" className="h-full w-full object-cover" />
+          </div>
           <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
             Your Adventure Starts Here
           </h1>
           <p className="text-lg md:text-xl max-w-2xl mx-auto opacity-90">
-            Discover breathtaking destinations across Thailand, Japan, Singapore, South Korea, France, and Italy.
+            Discover breathtaking destinations across Myanmar, Japan, Singapore, USA, and UK.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
             <Link to="/register">
@@ -31,7 +43,7 @@ const Landing = () => {
               </Button>
             </Link>
             <Link to="/login">
-              <Button size="lg" variant="outline" className="text-base px-8 font-semibold border-primary-foreground/30 text-primary-foreground hover:bg-primary-foreground/10">
+              <Button size="lg" className="text-base px-8 font-semibold bg-primary-foreground text-primary hover:bg-primary-foreground/90">
                 Log In
               </Button>
             </Link>
@@ -59,7 +71,7 @@ const Landing = () => {
 
       {/* Footer */}
       <footer className="border-t py-8">
-        <p className="text-center text-sm text-muted-foreground">© 2026 TravelT. All rights reserved.</p>
+        <p className="text-center text-sm text-muted-foreground">© 2026 Wanderlust Bookings. All rights reserved.</p>
       </footer>
     </div>
   );

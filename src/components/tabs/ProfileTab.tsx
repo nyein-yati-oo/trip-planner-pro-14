@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 
 interface ProfileTabProps {
@@ -17,40 +19,30 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
   const [email, setEmail] = useState("");
   const [bookings, setBookings] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [cancelDialog, setCancelDialog] = useState<any>(null);
+  const [cancelReason, setCancelReason] = useState("");
   const { toast } = useToast();
 
-  useEffect(() => {
-    const fetchProfile = async () => {
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", userId)
-        .maybeSingle();
-      if (data) {
-        setFullName(data.full_name || "");
-        setEmail(data.email || "");
-      }
-    };
+  const fetchData = async () => {
+    const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+    if (profile) {
+      setFullName(profile.full_name || "");
+      setEmail(profile.email || "");
+    }
 
-    const fetchBookings = async () => {
-      const { data } = await supabase
-        .from("bookings")
-        .select("*, cities:destination_city_id(name)")
-        .eq("user_id", userId)
-        .order("created_at", { ascending: false });
-      if (data) setBookings(data);
-    };
+    const { data: bookingData } = await supabase
+      .from("bookings")
+      .select("*, cities:destination_city_id(name)")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    if (bookingData) setBookings(bookingData);
+  };
 
-    fetchProfile();
-    fetchBookings();
-  }, [userId]);
+  useEffect(() => { fetchData(); }, [userId]);
 
   const handleSave = async () => {
     setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName })
-      .eq("id", userId);
+    const { error } = await supabase.from("profiles").update({ full_name: fullName }).eq("id", userId);
     setSaving(false);
     if (error) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -59,10 +51,55 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
     }
   };
 
+  const canCancel = (b: any) => {
+    return b.status === "CONFIRMED" || b.status === "PAID";
+  };
+
+  const handleCancelRequest = async () => {
+    if (!cancelDialog || !cancelReason.trim()) {
+      toast({ title: "Required", description: "Please provide a reason.", variant: "destructive" });
+      return;
+    }
+
+    const createdAt = new Date(cancelDialog.created_at);
+    const now = new Date();
+    const hoursDiff = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+    const finalTotal = Number(cancelDialog.final_total);
+
+    let cancellationFee = 0;
+    let refundAmount = finalTotal;
+
+    if (hoursDiff > 24) {
+      cancellationFee = finalTotal * 0.10;
+      refundAmount = finalTotal - cancellationFee;
+    }
+
+    const { error: reqError } = await supabase.from("cancellation_requests").insert({
+      booking_id: cancelDialog.id,
+      user_id: userId,
+      request_reason: cancelReason,
+      refund_amount: refundAmount,
+      cancellation_fee: cancellationFee,
+      status: "PENDING",
+    });
+
+    if (reqError) {
+      toast({ title: "Error", description: reqError.message, variant: "destructive" });
+      return;
+    }
+
+    await supabase.from("bookings").update({ status: "CANCEL_REQUESTED" }).eq("id", cancelDialog.id);
+
+    toast({ title: "Request Submitted", description: `Cancellation request sent. Refund: $${refundAmount.toFixed(2)}` });
+    setCancelDialog(null);
+    setCancelReason("");
+    fetchData();
+  };
+
   const statusColor = (s: string) => {
-    if (s === "CONFIRMED") return "default";
-    if (s === "PAID") return "secondary";
-    return "destructive";
+    if (s === "CONFIRMED" || s === "PAID") return "default";
+    if (s === "CANCELED") return "destructive";
+    return "secondary";
   };
 
   return (
@@ -101,6 +138,7 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
                     <TableHead>Dates</TableHead>
                     <TableHead>Total</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -111,6 +149,13 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
                       <TableCell className="text-sm">{b.start_date} → {b.end_date}</TableCell>
                       <TableCell className="font-semibold">${Number(b.final_total).toFixed(2)}</TableCell>
                       <TableCell><Badge variant={statusColor(b.status)}>{b.status}</Badge></TableCell>
+                      <TableCell>
+                        {canCancel(b) && (
+                          <Button size="sm" variant="destructive" onClick={() => setCancelDialog(b)}>
+                            Cancel
+                          </Button>
+                        )}
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -119,6 +164,43 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
           )}
         </CardContent>
       </Card>
+
+      {/* Cancel dialog */}
+      <Dialog open={!!cancelDialog} onOpenChange={(open) => !open && setCancelDialog(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="text-primary">Request Cancellation</DialogTitle>
+          </DialogHeader>
+          {cancelDialog && (
+            <div className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Booking: <span className="font-semibold">{cancelDialog.booking_code}</span> — Total: ${Number(cancelDialog.final_total).toFixed(2)}
+              </p>
+              {(() => {
+                const hoursDiff = (new Date().getTime() - new Date(cancelDialog.created_at).getTime()) / (1000 * 60 * 60);
+                const fee = hoursDiff > 24 ? Number(cancelDialog.final_total) * 0.10 : 0;
+                return (
+                  <div className="bg-accent p-3 rounded text-sm">
+                    {hoursDiff <= 24 ? (
+                      <p className="text-primary font-medium">✅ Free cancellation (within 24 hours)</p>
+                    ) : (
+                      <p className="text-destructive font-medium">⚠️ Cancellation fee: ${fee.toFixed(2)} (10%)</p>
+                    )}
+                    <p>Refund: ${(Number(cancelDialog.final_total) - fee).toFixed(2)}</p>
+                  </div>
+                );
+              })()}
+              <div className="space-y-2">
+                <Label>Reason (required) *</Label>
+                <Textarea value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="Why do you want to cancel?" />
+              </div>
+              <Button onClick={handleCancelRequest} disabled={!cancelReason.trim()} variant="destructive" className="w-full">
+                Submit Cancellation Request
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
