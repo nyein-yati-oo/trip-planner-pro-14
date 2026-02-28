@@ -34,7 +34,7 @@ const Landing = () => {
             Your Adventure Starts Here
           </h1>
           <p className="text-lg md:text-xl max-w-2xl mx-auto opacity-90">
-            Discover breathtaking destinations across Myanmar, Japan, Singapore, USA, and UK.
+            Discover breathtaking destinations across Myanmar, Japan, Thailand, South Korea, France, Italy, Vietnam, Malaysia, Australia, and more.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
             <Link to="/register">
