@@ -11,13 +11,16 @@ export const validatePassword = (password: string): string | null => {
 };
 
 export const validateEmail = (email: string): string | null => {
-  if (!email.endsWith("@gmail.com")) return "Only @gmail.com emails are allowed";
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return "Invalid email format";
   return null;
 };
 
-export const signUp = async (email: string, password: string) => {
-  const { data, error } = await supabase.auth.signUp({ email, password });
+export const signUp = async (email: string, password: string, fullName?: string) => {
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: { data: { full_name: fullName || "" } },
+  });
   return { data, error };
 };
 

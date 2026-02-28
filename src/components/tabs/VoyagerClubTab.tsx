@@ -38,7 +38,14 @@ const VoyagerClubTab = ({ userId }: VoyagerClubTabProps) => {
     return "text-bronze";
   };
 
-  if (!membership) return <div className="text-center py-12 text-muted-foreground">Loading...</div>;
+  if (!membership) return (
+    <div className="flex items-center justify-center py-12">
+      <div className="flex flex-col items-center gap-3">
+        <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+        <p className="text-muted-foreground text-sm">Loading Voyager Club...</p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="space-y-6 animate-fade-in">

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { signUp, validatePassword, validateEmail } from "@/lib/booking-utils";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,6 +10,7 @@ import { useToast } from "@/hooks/use-toast";
 import logo from "@/assets/logo.jpg";
 
 const Register = () => {
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -18,6 +20,11 @@ const Register = () => {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!fullName.trim()) {
+      toast({ title: "Required", description: "Full name is required", variant: "destructive" });
+      return;
+    }
 
     const emailError = validateEmail(email);
     if (emailError) {
@@ -37,12 +44,17 @@ const Register = () => {
     }
 
     setLoading(true);
-    const { error } = await signUp(email, password);
+    const { data, error } = await signUp(email, password, fullName.trim());
     setLoading(false);
 
     if (error) {
       toast({ title: "Registration Failed", description: error.message, variant: "destructive" });
     } else {
+      // Update profile with full_name after signup
+      const userId = data?.user?.id;
+      if (userId) {
+        await supabase.from("profiles").update({ full_name: fullName.trim() }).eq("id", userId);
+      }
       toast({ title: "Success!", description: "Please check your email to verify your account." });
       navigate("/login");
     }
@@ -60,8 +72,12 @@ const Register = () => {
         <CardContent>
           <form onSubmit={handleRegister} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email (@gmail.com only)</Label>
-              <Input id="email" type="email" placeholder="you@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Label htmlFor="fullName">Full Name</Label>
+              <Input id="fullName" type="text" placeholder="Your full name" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>
