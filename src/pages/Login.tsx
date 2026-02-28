@@ -32,11 +32,20 @@ const Login = () => {
     if (error) {
       toast({ title: "Login Failed", description: error.message, variant: "destructive" });
     } else {
-      // Check role for redirect
       const userId = data?.user?.id;
       if (userId) {
+        // Ensure profile exists
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-        if ((profile as any)?.role === "admin") {
+        if (!profile) {
+          const meta = data?.user?.user_metadata;
+          await supabase.from("profiles").upsert({
+            id: userId,
+            email: data?.user?.email || "",
+            full_name: meta?.full_name || "User",
+            role: "customer",
+          });
+          navigate("/home");
+        } else if ((profile as any)?.role === "admin") {
           navigate("/admin");
         } else {
           navigate("/home");
@@ -60,7 +69,7 @@ const Login = () => {
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" placeholder="you@gmail.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
             </div>
             <div className="space-y-2">
               <Label htmlFor="password">Password</Label>

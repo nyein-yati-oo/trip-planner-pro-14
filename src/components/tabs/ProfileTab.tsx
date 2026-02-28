@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
+import { AlertCircle, RefreshCw } from "lucide-react";
 
 interface ProfileTabProps {
   userId: string;
@@ -19,23 +20,65 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
   const [email, setEmail] = useState("");
   const [bookings, setBookings] = useState<any[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [profileError, setProfileError] = useState<string | null>(null);
   const [cancelDialog, setCancelDialog] = useState<any>(null);
   const [cancelReason, setCancelReason] = useState("");
   const { toast } = useToast();
 
   const fetchData = async () => {
-    const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
-    if (profile) {
-      setFullName(profile.full_name || "");
-      setEmail(profile.email || "");
-    }
+    setLoadingProfile(true);
+    setProfileError(null);
+    try {
+      const { data: profile, error: profileErr } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", userId)
+        .maybeSingle();
 
-    const { data: bookingData } = await supabase
-      .from("bookings")
-      .select("*, cities:destination_city_id(name)")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
-    if (bookingData) setBookings(bookingData);
+      if (profileErr) {
+        setProfileError(profileErr.message);
+        setLoadingProfile(false);
+        return;
+      }
+
+      if (!profile) {
+        // Profile missing - create via upsert
+        const { data: session } = await supabase.auth.getSession();
+        const meta = session?.session?.user?.user_metadata;
+        const { error: upsertErr } = await supabase.from("profiles").upsert({
+          id: userId,
+          email: session?.session?.user?.email || "",
+          full_name: meta?.full_name || "User",
+          role: "customer",
+        });
+        if (upsertErr) {
+          setProfileError(upsertErr.message);
+          setLoadingProfile(false);
+          return;
+        }
+        // Refetch
+        const { data: refetched } = await supabase.from("profiles").select("*").eq("id", userId).maybeSingle();
+        if (refetched) {
+          setFullName(refetched.full_name || "");
+          setEmail(refetched.email || "");
+        }
+      } else {
+        setFullName(profile.full_name || "");
+        setEmail(profile.email || "");
+      }
+
+      const { data: bookingData } = await supabase
+        .from("bookings")
+        .select("*, cities:destination_city_id(name)")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false });
+      if (bookingData) setBookings(bookingData);
+    } catch (err: any) {
+      setProfileError(err?.message || "Unknown error");
+    } finally {
+      setLoadingProfile(false);
+    }
   };
 
   useEffect(() => { fetchData(); }, [userId]);
@@ -101,6 +144,36 @@ const ProfileTab = ({ userId }: ProfileTabProps) => {
     if (s === "CANCELED") return "destructive";
     return "secondary";
   };
+
+  if (loadingProfile) {
+    return (
+      <div className="flex items-center justify-center py-12">
+        <div className="flex flex-col items-center gap-3">
+          <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" />
+          <p className="text-muted-foreground text-sm">Loading profile...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (profileError) {
+    return (
+      <Card className="shadow-card border-0">
+        <CardContent className="py-12">
+          <div className="flex flex-col items-center gap-4 text-center">
+            <AlertCircle className="h-10 w-10 text-destructive" />
+            <div>
+              <p className="font-semibold text-lg">Could not load your profile</p>
+              <p className="text-sm text-muted-foreground mt-1">{profileError}</p>
+            </div>
+            <Button onClick={fetchData} variant="outline" className="gap-2">
+              <RefreshCw className="h-4 w-4" /> Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-fade-in">
