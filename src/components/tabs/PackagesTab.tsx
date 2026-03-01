@@ -4,8 +4,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Hotel, Utensils, Bus, RotateCcw } from "lucide-react";
+import { Hotel, Utensils, Bus, RotateCcw, Clock, Eye } from "lucide-react";
 import BookingDialog from "@/components/BookingDialog";
+import PackageDetailModal from "@/components/PackageDetailModal";
 
 interface PackagesTabProps {
   userId: string;
@@ -17,6 +18,7 @@ const PackagesTab = ({ userId }: PackagesTabProps) => {
   const [selectedType, setSelectedType] = useState<string>("");
   const [packages, setPackages] = useState<any[]>([]);
   const [bookingPkg, setBookingPkg] = useState<any | null>(null);
+  const [detailPkg, setDetailPkg] = useState<any | null>(null);
 
   useEffect(() => {
     supabase.from("countries").select("*").order("name").then(({ data }) => {
@@ -28,7 +30,7 @@ const PackagesTab = ({ userId }: PackagesTabProps) => {
     const fetchPackages = async () => {
       let query = supabase
         .from("packages")
-        .select("*, cities:destination_city_id(name, country_id, countries:country_id(name))");
+        .select("*, cities:destination_city_id(name, city_image_url, country_id, countries:country_id(name))");
 
       if (selectedType && selectedType !== "all") query = query.eq("package_type", selectedType);
 
@@ -83,23 +85,34 @@ const PackagesTab = ({ userId }: PackagesTabProps) => {
       {/* Package cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {packages.map((pkg) => (
-          <Card key={pkg.id} className="shadow-card border-0 hover:shadow-elevated transition-shadow">
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <CardTitle className="text-lg text-foreground">{pkg.title}</CardTitle>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {(pkg.cities as any)?.countries?.name} → {(pkg.cities as any)?.name}
-                  </p>
+          <Card key={pkg.id} className="shadow-card border-0 hover:shadow-elevated transition-shadow overflow-hidden">
+            {/* City image header */}
+            {(pkg.cities as any)?.city_image_url && (
+              <div className="h-36 relative">
+                <img src={(pkg.cities as any).city_image_url} alt={(pkg.cities as any)?.name} className="w-full h-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                <div className="absolute bottom-2 left-3 text-white">
+                  <p className="text-xs opacity-90">{(pkg.cities as any)?.countries?.name} → {(pkg.cities as any)?.name}</p>
                 </div>
-                <span className={`text-xs px-2 py-1 rounded-full font-medium ${typeColors[pkg.package_type] || ""}`}>
+                <span className={`absolute top-2 right-2 text-xs px-2 py-1 rounded-full font-medium ${typeColors[pkg.package_type] || ""}`}>
                   {pkg.package_type}
                 </span>
               </div>
+            )}
+            <CardHeader className={`pb-3 ${(pkg.cities as any)?.city_image_url ? 'pt-3' : ''}`}>
+              <div className="flex items-start justify-between">
+                <CardTitle className="text-lg text-foreground">{pkg.title}</CardTitle>
+                {!(pkg.cities as any)?.city_image_url && (
+                  <span className={`text-xs px-2 py-1 rounded-full font-medium ${typeColors[pkg.package_type] || ""}`}>
+                    {pkg.package_type}
+                  </span>
+                )}
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
-              <p className="text-sm text-muted-foreground">{pkg.description}</p>
+              <p className="text-sm text-muted-foreground line-clamp-2">{pkg.description}</p>
               <div className="flex flex-wrap gap-2">
+                <Badge variant="outline" className="gap-1"><Clock className="h-3 w-3" />{pkg.package_duration_nights}N</Badge>
                 {pkg.includes_hotel && <Badge variant="outline" className="gap-1"><Hotel className="h-3 w-3" />Hotel</Badge>}
                 {pkg.includes_meals && <Badge variant="outline" className="gap-1"><Utensils className="h-3 w-3" />Meals</Badge>}
                 {pkg.includes_transportation && <Badge variant="outline" className="gap-1"><Bus className="h-3 w-3" />Transport</Badge>}
@@ -107,7 +120,12 @@ const PackagesTab = ({ userId }: PackagesTabProps) => {
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-sm text-muted-foreground">From <span className="text-foreground font-semibold">${Number(pkg.min_budget).toFixed(0)}</span></span>
-                <Button size="sm" onClick={() => setBookingPkg(pkg)}>Book Now</Button>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setDetailPkg(pkg)}>
+                    <Eye className="h-3.5 w-3.5 mr-1" />Details
+                  </Button>
+                  <Button size="sm" onClick={() => setBookingPkg(pkg)}>Book Now</Button>
+                </div>
               </div>
             </CardContent>
           </Card>
@@ -116,6 +134,17 @@ const PackagesTab = ({ userId }: PackagesTabProps) => {
           <p className="col-span-full text-center text-muted-foreground py-12">No packages found. Try different filters.</p>
         )}
       </div>
+
+      {detailPkg && (
+        <PackageDetailModal
+          pkg={detailPkg}
+          onClose={() => setDetailPkg(null)}
+          onBook={() => {
+            setBookingPkg(detailPkg);
+            setDetailPkg(null);
+          }}
+        />
+      )}
 
       {bookingPkg && (
         <BookingDialog
